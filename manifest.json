@@ -4,8 +4,8 @@
   "description": "Premium Portfolio Tracking for Fixed and Recurring Deposits",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#4f46e5",
+  "background_color": "#051627",
+  "theme_color": "#F37023",
   "icons": [
     {
       "src": "icons/icon.png",

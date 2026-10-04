@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Deposit Management System — Premium Portfolio Tracking</title>
-    <link rel="stylesheet" href="css/styles.css?v=106">
+    <link rel="stylesheet" href="css/styles.css?v=108">
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(function(registrations) {
@@ -176,6 +176,11 @@
                 <span class="nav-icon-badge badge-monthly"><ion-icon src="lib/svg/calendar-outline.svg"></ion-icon></span>
                 <span>Monthly Tracker</span>
             </li>
+            <li class="nav-item" data-view="historical-report">
+                <span class="nav-icon-badge badge-historical"><ion-icon src="lib/svg/calendar-outline.svg"></ion-icon></span>
+                <span>Past Date View</span>
+                <span class="nav-tag-new" style="font-size: 0.6rem; padding: 1px 5px;">NEW</span>
+            </li>
             <li class="nav-item" data-view="settings">
                 <span class="nav-icon-badge badge-settings"><ion-icon src="lib/svg/settings-outline.svg"></ion-icon></span>
                 <span>Backup & Settings</span>
@@ -206,6 +211,25 @@
                         <span class="fin-pulse"></span> LIVE
                     </div>
                 </div>
+            </div>
+
+            <!-- Historical Snapshot Quick Access Banner -->
+            <div class="fin-historical-banner" onclick="switchView('historical-report')" style="cursor: pointer;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <span class="nav-icon-badge badge-historical" style="width: 40px; height: 40px; font-size: 1.25rem;">
+                        <ion-icon src="lib/svg/calendar-outline.svg"></ion-icon>
+                    </span>
+                    <div>
+                        <div style="font-weight: 700; color: var(--text-primary); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
+                            <span>Past Date Portfolio Snapshot</span>
+                            <span class="nav-tag-new" style="font-size: 0.65rem; padding: 2px 6px;">NEW</span>
+                        </div>
+                        <div style="color: var(--text-secondary); font-size: 0.82rem; margin-top: 2px;">
+                            Enter any previous date (e.g., 30/05/2026) to see how many deposits were active, matured, and total portfolio amount at that time.
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-sm btn-primary" style="pointer-events: none; white-space: nowrap;">Open Past Date View →</button>
             </div>
 
             <!-- KPI Cards Row -->
@@ -680,6 +704,40 @@
                 <p>Track payments and view dynamic ledgers for active RDs.</p>
             </div>
             <div class="card">
+                <div class="manage-rd-toolbar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <span id="manage-rd-month-pill" style="display: inline-flex; align-items: center; gap: 8px; padding: 7px 15px; background: rgba(243, 112, 35, 0.1); border: 1px solid rgba(243, 112, 35, 0.25); border-radius: 20px; font-weight: 700; font-size: 0.88rem; color: var(--primary);">
+                            <ion-icon src="lib/svg/calendar-outline.svg" style="font-size: 1.1rem;"></ion-icon>
+                            <span id="manage-rd-current-month">Running Month: Current Month</span>
+                        </span>
+                        
+                        <div class="btn-group" id="manage-rd-filter-group" style="display: inline-flex; gap: 8px;">
+                            <button type="button" class="btn btn-primary btn-sm rd-filter-btn" data-filter="all" onclick="setManageRdFilter('all')">
+                                All (<span id="rd-count-all">0</span>)
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm rd-filter-btn" data-filter="paid" onclick="setManageRdFilter('paid')" style="border-color: rgba(34, 197, 94, 0.5);">
+                                <span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; margin-right: 5px;"></span>
+                                Paid (<span id="rd-count-paid">0</span>)
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm rd-filter-btn" data-filter="unpaid" onclick="setManageRdFilter('unpaid')" style="border-color: rgba(239, 68, 68, 0.5);">
+                                <span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #dc2626; margin-right: 5px;"></span>
+                                Not Paid (<span id="rd-count-unpaid">0</span>)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 16px; font-size: 0.85rem; color: var(--text-secondary); font-weight: 500;">
+                        <span style="display: inline-flex; align-items: center; gap: 7px;">
+                            <span style="width: 14px; height: 14px; border-radius: 3px; background: #22c55e; border: 1px solid #16a34a; display: inline-block;"></span>
+                            Installment Paid
+                        </span>
+                        <span style="display: inline-flex; align-items: center; gap: 7px;">
+                            <span style="width: 14px; height: 14px; border-radius: 3px; background: #ef4444; border: 1px solid #dc2626; display: inline-block;"></span>
+                            Installment Not Paid
+                        </span>
+                    </div>
+                </div>
+
                 <div class="table-container">
                     <table id="manage-rd-table">
                         <thead>
@@ -1115,6 +1173,168 @@
             </div>
         </section>
 
+        <!-- Past Date / Historical Snapshot View -->
+        <section id="historical-report" class="view" style="display: none;">
+            <div class="header header-flex align-end">
+                <div>
+                    <h1>Past Date Portfolio Snapshot</h1>
+                    <p>View active deposits, matured status, and portfolio totals as of any historical date.</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn" style="background: #fff; color: var(--primary);"
+                        onclick="downloadHistoricalReportPDF()">
+                        <ion-icon src="lib/svg/download-outline.svg"></ion-icon> DOWNLOAD PDF
+                    </button>
+                    <button class="btn" style="background: #22c55e; color: #fff;"
+                        onclick="downloadHistoricalReportExcel()">
+                        <ion-icon src="lib/svg/document-text-outline.svg"></ion-icon> DOWNLOAD EXCEL
+                    </button>
+                </div>
+            </div>
+
+            <!-- Date Selector and Presets Card -->
+            <div class="card" style="margin-bottom: 24px;">
+                <div class="historical-controls-wrapper">
+                    <div class="historical-date-picker-group">
+                        <label for="historical-date-input" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                            <ion-icon src="lib/svg/calendar-outline.svg"></ion-icon> Select Previous Date:
+                        </label>
+                        <input type="date" id="historical-date-input" class="form-control" autocomplete="off" style="max-width: 200px; font-size: 0.95rem; font-weight: 600; padding: 8px 12px;">
+                    </div>
+
+                    <!-- Quick Preset Chips -->
+                    <div class="historical-presets">
+                        <span style="font-size: 0.8rem; color: var(--text-secondary); margin-right: 4px; align-self: center;">Quick Dates:</span>
+                        <button type="button" class="btn-chip" data-preset="2026-05-30">30/05/2026</button>
+                        <button type="button" class="btn-chip" data-preset="today">Today</button>
+                        <button type="button" class="btn-chip" data-preset="2026-01-01">01/01/2026</button>
+                        <button type="button" class="btn-chip" data-preset="2026-03-31">31/03/2026 (FY End)</button>
+                        <button type="button" class="btn-chip" data-preset="2026-06-30">30/06/2026</button>
+                    </div>
+                </div>
+
+                <!-- Live Snapshot Summary Banner -->
+                <div id="historical-info-banner" class="historical-banner" style="margin-top: 16px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-weight: 700; color: var(--primary-light);">Snapshot Date:</span>
+                        <span id="banner-date-label" style="font-weight: 800; font-size: 1.05rem;">--</span>
+                    </div>
+                    <div id="banner-quick-stats" style="font-weight: 600; font-size: 0.9rem;">
+                        <!-- Calculated in JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI Cards Row -->
+            <div class="fin-kpi-grid" style="margin-bottom: 24px;">
+                <!-- Active Deposits on Date -->
+                <div class="fin-kpi-card fin-kpi-info" id="hist-kpi-active" style="cursor: pointer;" onclick="setHistoricalFilter('active')">
+                    <div class="fin-kpi-icon">
+                        <ion-icon src="lib/svg/grid-outline.svg"></ion-icon>
+                    </div>
+                    <div class="fin-kpi-body">
+                        <div class="fin-kpi-label">Active Deposits on Date</div>
+                        <div class="fin-kpi-value" id="hist-active-count">0</div>
+                        <div class="fin-kpi-sub" id="hist-active-sub">Running & earning interest</div>
+                    </div>
+                </div>
+
+                <!-- Active Portfolio Value -->
+                <div class="fin-kpi-card fin-kpi-primary" id="hist-kpi-invested">
+                    <div class="fin-kpi-icon">
+                        <ion-icon src="lib/svg/trending-up-outline.svg"></ion-icon>
+                    </div>
+                    <div class="fin-kpi-body">
+                        <div class="fin-kpi-label">Active Portfolio Value</div>
+                        <div class="fin-kpi-value" id="hist-active-value">₹0</div>
+                        <div class="fin-kpi-sub" id="hist-invested-sub">Principal / Accrued RD</div>
+                    </div>
+                </div>
+
+                <!-- Matured on/before Date -->
+                <div class="fin-kpi-card fin-kpi-warning" id="hist-kpi-matured" style="cursor: pointer;" onclick="setHistoricalFilter('matured')">
+                    <div class="fin-kpi-icon">
+                        <ion-icon src="lib/svg/notifications-outline.svg"></ion-icon>
+                    </div>
+                    <div class="fin-kpi-body">
+                        <div class="fin-kpi-label">Matured by Date</div>
+                        <div class="fin-kpi-value" id="hist-matured-count">0</div>
+                        <div class="fin-kpi-sub" id="hist-matured-val">Matured: ₹0</div>
+                    </div>
+                </div>
+
+                <!-- Total Deposits in Book -->
+                <div class="fin-kpi-card fin-kpi-purple" id="hist-kpi-total" style="cursor: pointer;" onclick="setHistoricalFilter('all')">
+                    <div class="fin-kpi-icon">
+                        <ion-icon src="lib/svg/list-outline.svg"></ion-icon>
+                    </div>
+                    <div class="fin-kpi-body">
+                        <div class="fin-kpi-label">Total Deposits Booked</div>
+                        <div class="fin-kpi-value" id="hist-total-count">0</div>
+                        <div class="fin-kpi-sub" id="hist-future-sub">0 opened after this date</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="card">
+                <div class="historical-table-toolbar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+                    <!-- Filter Pills -->
+                    <div class="btn-group" id="hist-status-filters" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-primary btn-sm hist-filter-btn" data-status="active">
+                            Active on Date (<span id="btn-count-active">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm hist-filter-btn" data-status="all">
+                            All Opened So Far (<span id="btn-count-all">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm hist-filter-btn" data-status="matured">
+                            Matured by Date (<span id="btn-count-matured">0</span>)
+                        </button>
+                    </div>
+
+                    <!-- Search & Type Filter -->
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <select id="hist-type-filter" class="form-control" style="width: 120px; padding: 6px 10px;">
+                            <option value="ALL">All Types</option>
+                            <option value="FD">FD Only</option>
+                            <option value="RD">RD Only</option>
+                            <option value="DD">DD Only</option>
+                        </select>
+                        <div style="position: relative;">
+                            <input type="text" id="hist-search-input" class="form-control" placeholder="Search customer, name, acc..." style="padding-left: 32px; width: 230px; padding-top: 6px; padding-bottom: 6px;">
+                            <ion-icon src="lib/svg/search-outline.svg" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></ion-icon>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="historical-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 55px; text-align: center;">Sr No</th>
+                                <th>Account No</th>
+                                <th>Customer</th>
+                                <th>Deposit Name</th>
+                                <th>Type</th>
+                                <th>Start Date</th>
+                                <th>Maturity Date</th>
+                                <th>Rate (%)</th>
+                                <th style="text-align: right;">Balance on Date</th>
+                                <th style="text-align: right;">Maturity Amount</th>
+                                <th style="text-align: center;">Status on Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Populated by JS -->
+                        </tbody>
+                        <tfoot>
+                            <!-- Populated by JS -->
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <!-- Settings / Backup View -->
         <section id="settings" class="view" style="display: none;">
             <div class="header">
@@ -1342,7 +1562,7 @@
 
     <!-- Local Libraries (Loaded on demand in app.js for speed) -->
     <script src="js/calculations.js?v=2"></script>
-    <script src="js/app.js?v=10" defer></script>
+    <script src="js/app.js?v=12" defer></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
