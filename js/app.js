@@ -254,6 +254,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (viewId === 'monthly-report') {
             renderMonthlyReport(extraData && extraData.monthKey ? extraData.monthKey : null);
         }
+        if (viewId === 'historical-report') {
+            const dateInput = document.getElementById('historical-date-input');
+            const targetDate = (extraData && extraData.date) ? extraData.date : (dateInput && dateInput.value ? dateInput.value : '2026-05-30');
+            renderHistoricalReport(targetDate);
+        }
         if (viewId === 'settings') renderSettings();
     }
 
@@ -1418,6 +1423,94 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // --- MANAGE RD LOGIC ---
     let currentRdAectId = null;
+    let currentRdFilter = 'all'; // 'all' | 'paid' | 'unpaid'
+
+    window.isRdPaidForRunningMonth = (d, refDate = new Date()) => {
+        if (!d) return false;
+        const txs = d.transactions || [];
+        const pdCount = Math.max(d.paidInstallments || 0, txs.length);
+        const totalMonths = parseInt(d.months) || 0;
+
+        // 1. If all installments for the entire deposit tenure are already completed
+        if (totalMonths > 0 && pdCount >= totalMonths) {
+            return true;
+        }
+
+        const currentYear = refDate.getFullYear();
+        const currentMonth = refDate.getMonth(); // 0-based
+
+        // 2. Check if an installment payment was recorded in the current running calendar month
+        const hasTxThisMonth = txs.some(tx => {
+            if (!tx || !tx.date) return false;
+            let y, m;
+            if (typeof tx.date === 'string') {
+                const parts = tx.date.split('T')[0].split('-');
+                if (parts.length >= 2) {
+                    y = parseInt(parts[0], 10);
+                    m = parseInt(parts[1], 10) - 1;
+                }
+            }
+            if (y === undefined || isNaN(y)) {
+                const dt = new Date(tx.date);
+                if (!isNaN(dt.getTime())) {
+                    y = dt.getFullYear();
+                    m = dt.getMonth();
+                }
+            }
+            return y === currentYear && m === currentMonth;
+        });
+
+        if (hasTxThisMonth) {
+            return true;
+        }
+
+        // 3. Check if customer has paid up to or ahead of current running month (e.g. advance installments)
+        if (d.startDate) {
+            let startY, startM;
+            if (typeof d.startDate === 'string') {
+                const parts = d.startDate.split('T')[0].split('-');
+                if (parts.length >= 2) {
+                    startY = parseInt(parts[0], 10);
+                    startM = parseInt(parts[1], 10) - 1;
+                }
+            }
+            if (startY === undefined || isNaN(startY)) {
+                const sdt = new Date(d.startDate);
+                if (!isNaN(sdt.getTime())) {
+                    startY = sdt.getFullYear();
+                    startM = sdt.getMonth();
+                }
+            }
+
+            if (startY !== undefined && !isNaN(startY)) {
+                const monthsFromStart = (currentYear - startY) * 12 + (currentMonth - startM) + 1;
+                if (monthsFromStart <= 0) {
+                    // Starts in a future month, installment not yet due
+                    return true;
+                }
+                const expectedInstallments = Math.min(monthsFromStart, totalMonths);
+                if (pdCount >= expectedInstallments) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    };
+
+    window.setManageRdFilter = (filter) => {
+        currentRdFilter = filter;
+        document.querySelectorAll('.rd-filter-btn').forEach(btn => {
+            if (btn.getAttribute('data-filter') === filter) {
+                btn.classList.remove('btn-secondary');
+                btn.classList.add('btn-primary');
+            } else {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            }
+        });
+        renderManageRD();
+    };
 
     window.renderManageRD = () => {
         const table = document.getElementById('manage-rd-table');
@@ -1425,28 +1518,64 @@ document.addEventListener('DOMContentLoaded', async () => {
         const tbody = table.querySelector('tbody');
         tbody.innerHTML = '';
         
+        const now = new Date();
+        const currentMonthName = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+        
+        const monthLabelEl = document.getElementById('manage-rd-current-month');
+        if (monthLabelEl) {
+            monthLabelEl.textContent = `Running Month: ${currentMonthName}`;
+        }
+
         const rdDeposits = deposits.filter(d => d.type === 'RD');
 
-        rdDeposits.forEach((d, idx) => {
-            const isMatured = isDepositMatured(d.maturityDate);
+        // Determine paid / not paid status for each deposit
+        const rdStatuses = rdDeposits.map(d => {
+            const isPaid = isRdPaidForRunningMonth(d, now);
+            return { deposit: d, isPaid };
+        });
+
+        const paidCount = rdStatuses.filter(item => item.isPaid).length;
+        const unpaidCount = rdStatuses.length - paidCount;
+
+        const countAllEl = document.getElementById('rd-count-all');
+        const countPaidEl = document.getElementById('rd-count-paid');
+        const countUnpaidEl = document.getElementById('rd-count-unpaid');
+        if (countAllEl) countAllEl.textContent = rdDeposits.length;
+        if (countPaidEl) countPaidEl.textContent = paidCount;
+        if (countUnpaidEl) countUnpaidEl.textContent = unpaidCount;
+
+        const displayedItems = rdStatuses.filter(item => {
+            if (currentRdFilter === 'paid') return item.isPaid;
+            if (currentRdFilter === 'unpaid') return !item.isPaid;
+            return true;
+        });
+
+        displayedItems.forEach((item, idx) => {
+            const d = item.deposit;
+            const isPaid = item.isPaid;
             const txs = d.transactions || [];
-            const pdCount = txs.length;
+            const pdCount = Math.max(d.paidInstallments || 0, txs.length);
             
             // Recompute balance based on actual ledger
             const ledgerResult = Calculations.generateRDLedger(d);
             const bal = ledgerResult.finalBalance;
-            
-            // Save dynamically calculated interest/amount back if we need it for reporting
-            // However, typical app logic uses `interestEarned` & `maturityAmount` as projected unless otherwise specified.
-            // But we will show actual balance here.
 
             const tr = document.createElement('tr');
+            tr.className = isPaid ? 'rd-row-paid' : 'rd-row-unpaid';
             tr.innerHTML = `
                 <td style="text-align: center; font-weight: 700; color: var(--text-secondary);">${idx + 1}</td>
                 <td><strong>${d.accNo || '--'}</strong><br><small class="text-secondary">${d.name}</small></td>
                 <td>${d.customer}</td>
                 <td>₹${d.amount.toLocaleString('en-IN')}</td>
-                <td><span class="badge" style="${pdCount >= d.months ? 'background: #22c55e;' : ''}">${pdCount} / ${d.months}</span></td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="badge" style="font-weight: 700; ${pdCount >= d.months ? 'background: #22c55e;' : ''}">${pdCount} / ${d.months}</span>
+                        ${isPaid 
+                            ? `<span class="badge rd-status-badge paid" style="background: #16a34a; color: #fff; font-size: 0.74rem; padding: 2px 8px; border-radius: 12px; font-weight: 600;">Paid</span>`
+                            : `<span class="badge rd-status-badge unpaid" style="background: #dc2626; color: #fff; font-size: 0.74rem; padding: 2px 8px; border-radius: 12px; font-weight: 600;">Not Paid</span>`
+                        }
+                    </div>
+                </td>
                 <td>₹${bal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
                 <td style="text-align: right; display: flex; gap: 8px; justify-content: flex-end;">
                     <button class="btn btn-primary btn-sm" onclick="openRdLedger(${d.id})" style="padding: 6px 10px;">Ledger</button>
@@ -1455,8 +1584,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             tbody.appendChild(tr);
         });
 
-        if (rdDeposits.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 20px;">No Recurring Deposits Found.</td></tr>';
+        if (displayedItems.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 25px; color: var(--text-secondary);">No Recurring Deposits found for filter "${currentRdFilter}".</td></tr>`;
         }
     };
 
@@ -1754,12 +1883,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!d) return;
         if ((d.paidInstallments || 0) >= d.months) return alert('All installments are already paid.');
 
+        if (!d.transactions) d.transactions = [];
+        d.transactions.push({
+            date: getTodayDateString(),
+            amount: d.amount
+        });
+        d.paidInstallments = d.transactions.length;
 
-        d.paidInstallments = (d.paidInstallments || 0) + 1;
         localStorage.setItem('deposits', JSON.stringify(deposits));
         FolderStorage.saveToFile(deposits); // Sync to folder
         updateDashboard();
         showDepositModal(id);
+        if (document.getElementById('manage-rd') && document.getElementById('manage-rd').style.display !== 'none') {
+            renderManageRD();
+        }
     };
 
     window.resetRDAmount = (id) => {
@@ -1767,10 +1904,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!d) return;
         if (!confirm('Reset all paid installments?')) return;
         d.paidInstallments = 0;
+        d.transactions = [];
         localStorage.setItem('deposits', JSON.stringify(deposits));
         FolderStorage.saveToFile(deposits); // Sync to folder
         updateDashboard();
         showDepositModal(id);
+        if (document.getElementById('manage-rd') && document.getElementById('manage-rd').style.display !== 'none') {
+            renderManageRD();
+        }
     };
 
 
@@ -3388,6 +3529,394 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         switchView('monthly-report', true, { monthKey: formattedKey });
     };
+
+    // ==========================================
+    // Past Date / Historical Portfolio Snapshot
+    // ==========================================
+    let currentHistDate = '2026-05-30';
+    let currentHistStatusFilter = 'active'; // 'active', 'all', 'matured'
+    let currentHistTypeFilter = 'ALL';
+    let currentHistSearchQuery = '';
+    let isHistListenersInitialized = false;
+
+    function normalizeToISODate(inputStr) {
+        if (!inputStr) return null;
+        inputStr = inputStr.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(inputStr)) {
+            const d = new Date(inputStr);
+            return isNaN(d.getTime()) ? null : inputStr;
+        }
+        const dmyMatch = inputStr.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+        if (dmyMatch) {
+            const d = String(dmyMatch[1]).padStart(2, '0');
+            const m = String(dmyMatch[2]).padStart(2, '0');
+            const y = dmyMatch[3];
+            const iso = `${y}-${m}-${d}`;
+            const testD = new Date(iso);
+            return isNaN(testD.getTime()) ? null : iso;
+        }
+        return null;
+    }
+
+    function initHistoricalListeners() {
+        if (isHistListenersInitialized) return;
+        isHistListenersInitialized = true;
+
+        const dateInput = document.getElementById('historical-date-input');
+        const searchInput = document.getElementById('hist-search-input');
+        const typeSelect = document.getElementById('hist-type-filter');
+
+        if (dateInput) {
+            dateInput.addEventListener('change', (e) => {
+                if (e.target.value) {
+                    renderHistoricalReport(e.target.value);
+                }
+            });
+        }
+
+        // Preset Chips
+        document.querySelectorAll('.btn-chip[data-preset]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const preset = chip.getAttribute('data-preset');
+                let targetDate;
+                if (preset === 'today') {
+                    targetDate = getTodayDateString();
+                } else {
+                    targetDate = preset;
+                }
+                if (dateInput) dateInput.value = targetDate;
+                renderHistoricalReport(targetDate);
+            });
+        });
+
+        // Status Filter Buttons
+        document.querySelectorAll('.hist-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const status = btn.getAttribute('data-status');
+                setHistoricalFilter(status);
+            });
+        });
+
+        // Search Input
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                currentHistSearchQuery = e.target.value.toLowerCase().trim();
+                renderHistoricalTable();
+            });
+        }
+
+        // Type Filter Select
+        if (typeSelect) {
+            typeSelect.addEventListener('change', (e) => {
+                currentHistTypeFilter = e.target.value;
+                renderHistoricalTable();
+            });
+        }
+    }
+
+    function getHistoricalFilteredDeposits() {
+        const toDateObj = new Date(currentHistDate + "T23:59:59");
+        return deposits.filter(d => {
+            const hasStarted = !d.startDate || d.startDate <= currentHistDate;
+            const isMatured = d.maturityDate && d.maturityDate <= currentHistDate;
+            const isActive = hasStarted && !isMatured;
+
+            // Status filter
+            if (currentHistStatusFilter === 'active' && !isActive) return false;
+            if (currentHistStatusFilter === 'matured' && !(hasStarted && isMatured)) return false;
+            if (currentHistStatusFilter === 'all' && !hasStarted) return false;
+
+            // Type filter
+            if (currentHistTypeFilter !== 'ALL' && d.type !== currentHistTypeFilter) return false;
+
+            // Search query
+            if (currentHistSearchQuery) {
+                const acc = (d.accNo || '').toLowerCase();
+                const cust = (d.customer || '').toLowerCase();
+                const name = (d.name || '').toLowerCase();
+                if (!acc.includes(currentHistSearchQuery) && !cust.includes(currentHistSearchQuery) && !name.includes(currentHistSearchQuery)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+    }
+
+    function renderHistoricalReport(targetDateStr) {
+        initHistoricalListeners();
+
+        if (!targetDateStr) {
+            targetDateStr = currentHistDate || '2026-05-30';
+        }
+        currentHistDate = targetDateStr;
+
+        // Synchronize date input
+        const dateInput = document.getElementById('historical-date-input');
+        if (dateInput) dateInput.value = targetDateStr;
+
+        // Highlight matching preset chip
+        const todayStr = getTodayDateString();
+        document.querySelectorAll('.btn-chip[data-preset]').forEach(chip => {
+            const preset = chip.getAttribute('data-preset');
+            if (preset === targetDateStr || (preset === 'today' && targetDateStr === todayStr)) {
+                chip.classList.add('active-preset');
+            } else {
+                chip.classList.remove('active-preset');
+            }
+        });
+
+        // Compute KPI Totals
+        const toDateObj = new Date(targetDateStr + "T23:59:59");
+        let activeCount = 0;
+        let activeValue = 0;
+        let maturedCount = 0;
+        let maturedValue = 0;
+        let totalBookedCount = 0;
+        let futureCount = 0;
+
+        deposits.forEach(d => {
+            const hasStarted = !d.startDate || d.startDate <= targetDateStr;
+            const isMatured = d.maturityDate && d.maturityDate <= targetDateStr;
+            const isActive = hasStarted && !isMatured;
+            const isFuture = d.startDate && d.startDate > targetDateStr;
+
+            if (hasStarted) {
+                totalBookedCount++;
+                if (isActive) {
+                    activeCount++;
+                    activeValue += getCurrentBalance(d, toDateObj);
+                } else if (isMatured) {
+                    maturedCount++;
+                    maturedValue += (d.maturityAmount || 0);
+                }
+            } else if (isFuture) {
+                futureCount++;
+            }
+        });
+
+        // Update KPI Cards
+        const activeCountEl = document.getElementById('hist-active-count');
+        const activeValEl = document.getElementById('hist-active-value');
+        const maturedCountEl = document.getElementById('hist-matured-count');
+        const maturedValEl = document.getElementById('hist-matured-val');
+        const totalCountEl = document.getElementById('hist-total-count');
+        const futureSubEl = document.getElementById('hist-future-sub');
+
+        if (activeCountEl) activeCountEl.textContent = activeCount;
+        if (activeValEl) activeValEl.textContent = `₹${activeValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+        if (maturedCountEl) maturedCountEl.textContent = maturedCount;
+        if (maturedValEl) maturedValEl.textContent = `Matured: ₹${maturedValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+        if (totalCountEl) totalCountEl.textContent = totalBookedCount;
+        if (futureSubEl) futureSubEl.textContent = `${futureCount} opened after this date`;
+
+        // Update Filter Button Count Badges
+        const btnCountActive = document.getElementById('btn-count-active');
+        const btnCountAll = document.getElementById('btn-count-all');
+        const btnCountMatured = document.getElementById('btn-count-matured');
+        if (btnCountActive) btnCountActive.textContent = activeCount;
+        if (btnCountAll) btnCountAll.textContent = totalBookedCount;
+        if (btnCountMatured) btnCountMatured.textContent = maturedCount;
+
+        // Update Live Banner
+        const bannerDateLabel = document.getElementById('banner-date-label');
+        const bannerStats = document.getElementById('banner-quick-stats');
+        if (bannerDateLabel) {
+            const formatted = Calculations.formatDate(targetDateStr);
+            const dateObj = new Date(targetDateStr + "T00:00:00");
+            const dayName = !isNaN(dateObj.getTime()) ? dateObj.toLocaleDateString('en-IN', { weekday: 'short' }) : '';
+            bannerDateLabel.textContent = `${formatted}${dayName ? ` (${dayName})` : ''}`;
+        }
+        if (bannerStats) {
+            bannerStats.innerHTML = `
+                <span style="color: #34d399;">●</span> <strong>${activeCount}</strong> Active Deposits
+                &nbsp;|&nbsp;
+                <span style="color: var(--primary-light);">●</span> <strong>₹${activeValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong> Portfolio
+                &nbsp;|&nbsp;
+                <span style="color: #f87171;">●</span> <strong>${maturedCount}</strong> Matured
+            `;
+        }
+
+        renderHistoricalTable();
+    }
+
+    function renderHistoricalTable() {
+        const table = document.getElementById('historical-table');
+        if (!table) return;
+        const tbody = table.querySelector('tbody');
+        let tfoot = table.querySelector('tfoot');
+        if (!tfoot) {
+            tfoot = document.createElement('tfoot');
+            table.appendChild(tfoot);
+        }
+
+        tbody.innerHTML = '';
+        tfoot.innerHTML = '';
+
+        const filtered = getHistoricalFilteredDeposits();
+        const toDateObj = new Date(currentHistDate + "T23:59:59");
+
+        // Sort by maturity date ascending
+        filtered.sort((a, b) => new Date(a.maturityDate) - new Date(b.maturityDate));
+
+        let sumBalance = 0;
+        let sumMaturity = 0;
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="11" style="text-align: center; padding: 30px; color: var(--text-secondary); font-size: 0.95rem;">
+                        No deposits found matching the selected date (<strong>${Calculations.formatDate(currentHistDate)}</strong>) and filter criteria.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        filtered.forEach((d, idx) => {
+            const bal = getCurrentBalance(d, toDateObj);
+            sumBalance += bal;
+            sumMaturity += (d.maturityAmount || 0);
+
+            const hasStarted = !d.startDate || d.startDate <= currentHistDate;
+            const isMatured = d.maturityDate && d.maturityDate <= currentHistDate;
+            const isActive = hasStarted && !isMatured;
+            const isFuture = d.startDate && d.startDate > currentHistDate;
+
+            let statusBadge = '';
+            if (isActive) {
+                statusBadge = '<span class="badge-hist-active">Active</span>';
+            } else if (isMatured) {
+                statusBadge = '<span class="badge-hist-matured">Matured</span>';
+            } else if (isFuture) {
+                statusBadge = '<span class="badge-hist-future">Future</span>';
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="text-align: center; font-weight: 700; color: var(--text-secondary);">${idx + 1}</td>
+                <td style="font-weight: 600;">${d.accNo || '--'}</td>
+                <td class="clickable" onclick="showCustomerDetails('${d.customer}')">${d.customer || '--'}</td>
+                <td class="clickable" onclick="showDepositModal(${d.id})">${d.name}</td>
+                <td><span class="badge" style="background: rgba(243,112,35,0.15); color: var(--primary-light);">${d.type}</span></td>
+                <td>${Calculations.formatDate(d.startDate)}</td>
+                <td>${Calculations.formatDate(d.maturityDate)}</td>
+                <td style="font-weight: 600;">${d.rate}%</td>
+                <td style="text-align: right; font-weight: 600;">
+                    ₹${bal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    ${d.type === 'RD' ? `<br><small style="color: var(--primary-light); font-size: 0.75rem;">RD Bal on Date</small>` : ''}
+                </td>
+                <td style="text-align: right; font-weight: 700; color: var(--accent);">₹${(d.maturityAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                <td style="text-align: center;">${statusBadge}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tfoot.innerHTML = `
+            <tr style="border-top: 2px solid var(--primary); font-weight: 700; background: rgba(0, 0, 0, 0.15);">
+                <td colspan="8" style="text-align: right;">TOTAL (${filtered.length} DEPOSITS AS OF ${Calculations.formatDate(currentHistDate)}):</td>
+                <td style="text-align: right; color: var(--text-primary); font-size: 1rem;">₹${sumBalance.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                <td style="text-align: right; color: var(--accent); font-size: 1rem;">₹${sumMaturity.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                <td></td>
+            </tr>
+        `;
+    }
+
+    window.setHistoricalFilter = (status) => {
+        currentHistStatusFilter = status;
+        document.querySelectorAll('.hist-filter-btn').forEach(btn => {
+            if (btn.getAttribute('data-status') === status) {
+                btn.classList.remove('btn-secondary');
+                btn.classList.add('btn-primary');
+            } else {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            }
+        });
+        renderHistoricalTable();
+    };
+
+    window.downloadHistoricalReportPDF = async () => {
+        await loadLibrary('jspdf');
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('landscape');
+
+        const formattedDate = Calculations.formatDate(currentHistDate);
+        doc.setFontSize(18);
+        doc.text(`Deposit Portfolio Snapshot — As of ${formattedDate}`, 14, 20);
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text(`Generated on: ${new Date().toLocaleDateString('en-IN')} | Filter: ${currentHistStatusFilter.toUpperCase()} | Type: ${currentHistTypeFilter}`, 14, 28);
+
+        const toDateObj = new Date(currentHistDate + "T23:59:59");
+        const filtered = getHistoricalFilteredDeposits();
+        filtered.sort((a, b) => new Date(a.maturityDate) - new Date(b.maturityDate));
+
+        const rows = filtered.map((d, idx) => {
+            const bal = getCurrentBalance(d, toDateObj);
+            const hasStarted = !d.startDate || d.startDate <= currentHistDate;
+            const isMatured = d.maturityDate && d.maturityDate <= currentHistDate;
+            const statusStr = (hasStarted && !isMatured) ? 'Active' : isMatured ? 'Matured' : 'Future';
+            return [
+                idx + 1,
+                d.accNo || '--',
+                d.customer || '--',
+                d.name,
+                d.type,
+                Calculations.formatDate(d.startDate),
+                Calculations.formatDate(d.maturityDate),
+                `${d.rate}%`,
+                `Rs. ${bal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+                `Rs. ${(d.maturityAmount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+                statusStr
+            ];
+        });
+
+        doc.autoTable({
+            head: [['#', 'Acc No', 'Customer', 'Deposit Name', 'Type', 'Start Date', 'Maturity Date', 'Rate', 'Bal on Date', 'Maturity Amt', 'Status']],
+            body: rows,
+            startY: 35,
+            theme: 'grid',
+            headStyles: { fillColor: [20, 184, 166] },
+            styles: { fontSize: 8 }
+        });
+
+        doc.save(`portfolio_snapshot_${currentHistDate}.pdf`);
+    };
+
+    window.downloadHistoricalReportExcel = async () => {
+        await loadLibrary('xlsx');
+        const toDateObj = new Date(currentHistDate + "T23:59:59");
+        const filtered = getHistoricalFilteredDeposits();
+        filtered.sort((a, b) => new Date(a.maturityDate) - new Date(b.maturityDate));
+
+        const data = filtered.map((d, idx) => {
+            const bal = getCurrentBalance(d, toDateObj);
+            const hasStarted = !d.startDate || d.startDate <= currentHistDate;
+            const isMatured = d.maturityDate && d.maturityDate <= currentHistDate;
+            const statusStr = (hasStarted && !isMatured) ? 'Active' : isMatured ? 'Matured' : 'Future';
+            return {
+                'Sr No': idx + 1,
+                'Account No': d.accNo || '--',
+                'Customer': d.customer || '--',
+                'Deposit Name': d.name,
+                'Type': d.type,
+                'Start Date': d.startDate,
+                'Maturity Date': d.maturityDate,
+                'Rate (%)': d.rate,
+                'Balance as of Date': bal,
+                'Maturity Amount': d.maturityAmount,
+                'Status on Date': statusStr
+            };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `AsOf_${currentHistDate}`);
+        XLSX.writeFile(wb, `portfolio_snapshot_${currentHistDate}.xlsx`);
+    };
+
+    window.renderHistoricalReport = renderHistoricalReport;
 
     // Mobile Exit Prevention Toast & Helper
     let exitWarningShown = false;
