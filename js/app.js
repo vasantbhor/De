@@ -735,7 +735,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (storageArea) {
             storageArea.innerHTML = `
                 <div class="card storage-card">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
                         <div>
                             <h3 style="display: flex; align-items: center; gap: 10px;">
                                 <ion-icon name="folder-open-outline"></ion-icon> 

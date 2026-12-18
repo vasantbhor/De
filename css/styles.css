@@ -1950,9 +1950,17 @@ table button[onclick*="deleteDeposit"]:hover {
 
 /* Responsive Media Queries */
 @media (max-width: 768px) {
+    html, body {
+        height: auto !important;
+        max-height: none !important;
+        min-height: 100dvh;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
     body {
         flex-direction: column;
-        overflow: hidden;
     }
 
     /* Mobile header top bar */
@@ -1960,6 +1968,8 @@ table button[onclick*="deleteDeposit"]:hover {
         display: flex;
         align-items: center;
         height: 60px;
+        width: 100%;
+        flex-shrink: 0;
         padding: 0 16px;
         background: var(--bg-sidebar);
         backdrop-filter: blur(10px);
@@ -2069,8 +2079,127 @@ table button[onclick*="deleteDeposit"]:hover {
 
     /* Main Content adjustment */
     .main-content {
-        padding: 16px 12px;
-        height: calc(100vh - 60px);
+        padding: 14px 12px 64px;
+        height: auto !important;
+        min-height: calc(100dvh - 60px);
+        overflow: visible !important;
+    }
+
+    /* Sidebar full height scrolling on mobile */
+    .sidebar {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Modal / Control Windows: ensure all fields & buttons are reachable on mobile */
+    .modal-overlay {
+        padding: 12px !important;
+        align-items: flex-start !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .modal {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: calc(100dvh - 24px) !important;
+        padding: 16px !important;
+        margin: auto !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    .modal-header {
+        position: sticky;
+        top: -16px;
+        background: var(--bg-card);
+        z-index: 5;
+        padding: 4px 0 12px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .detail-row {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* Prevent iOS auto-zoom & horizontal overflow on all inputs/selects */
+    .form-control,
+    .form-group input,
+    .form-group select,
+    select,
+    input[type="date"],
+    input[type="number"],
+    input[type="text"],
+    input[type="password"] {
+        font-size: 16px !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    /* Dashboard & settings grid stacking */
+    .dashboard-grid {
+        grid-template-columns: 1fr !important;
+        gap: 16px;
+    }
+
+    .fin-historical-banner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .fin-historical-banner .btn {
+        width: 100%;
+        text-align: center;
+    }
+
+    /* Storage card wrapping */
+    .storage-card > div {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 14px;
+    }
+
+    .storage-card .btn {
+        width: 100%;
+    }
+
+    /* Find & Edit and Report toolbars */
+    #find-edit-deposit .form-group,
+    #interest-report .form-group,
+    .historical-date-picker-group,
+    #historical-date-input,
+    .historical-table-toolbar > div,
+    #hist-type-filter,
+    #hist-search-input {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+
+    #find-edit-deposit .card > div > button,
+    #interest-report .card > div > button {
+        width: 100%;
+    }
+
+    #manage-rd-filter-group {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .form-section-card {
+        padding: 16px 14px;
+    }
+
+    .preview-panel-wrap {
+        position: static !important;
     }
 
     /* Dashboard header wrapping on mobile */

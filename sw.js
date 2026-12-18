@@ -1,4 +1,4 @@
-const CACHE_NAME = 'depositpro-v16';
+const CACHE_NAME = 'depositpro-v17';
 const ASSETS = [
     './',
     './index.html',
