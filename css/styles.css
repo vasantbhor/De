@@ -2410,4 +2410,132 @@ input:-webkit-autofill:active {
     background-color: rgba(239, 68, 68, 0.26) !important;
 }
 
+/* ========================================================
+   MOBILE INSTALL BANNER, LINK BOX & PASSWORD-PROTECTED RESET
+   ======================================================== */
+input[type="password"],
+.install-link-box {
+    text-transform: none !important;
+}
+
+.btn-danger {
+    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3);
+}
+
+.btn-danger:hover {
+    background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+}
+
+.reset-danger-card {
+    border: 1px solid rgba(239, 68, 68, 0.35) !important;
+}
+
+.install-link-box {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: var(--primary-light);
+    word-break: break-all;
+    user-select: all;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+[data-theme="light"] .install-link-box,
+[data-theme="icici-light"] .install-link-box {
+    background: #f1f5f9;
+}
+
+.mobile-install-banner {
+    background: linear-gradient(135deg, rgba(10, 31, 56, 0.96), rgba(243, 112, 35, 0.18));
+    border: 1.5px solid rgba(243, 112, 35, 0.45);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow);
+}
+
+.mobile-install-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 220px;
+}
+
+.mobile-install-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.mobile-install-title {
+    font-weight: 700;
+    font-size: 0.98rem;
+    color: var(--text-primary);
+}
+
+.mobile-install-desc {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    text-transform: none;
+}
+
+.mobile-install-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.reset-option-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 14px 0 18px;
+}
+
+.reset-option-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--glass-bg);
+    cursor: pointer;
+    text-transform: none;
+}
+
+.reset-option-label input[type="radio"] {
+    margin-top: 3px;
+    accent-color: #ef4444;
+    width: auto;
+}
+
+.reset-option-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+}
+
+.reset-option-sub {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    text-transform: none;
+}
+
+
 

@@ -35,6 +35,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
         },
 
+        async clearHandle() {
+            const db = await this.getDB();
+            const tx = db.transaction(this.STORE_NAME, 'readwrite');
+            tx.objectStore(this.STORE_NAME).delete('folderHandle');
+            return new Promise(r => tx.oncomplete = r);
+        },
+
         async verifyPermission(handle, readWrite) {
             const options = {};
             if (readWrite) options.mode = 'readwrite';
@@ -92,14 +99,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     let deposits = [];
-    const localData = JSON.parse(localStorage.getItem('deposits') || '[]');
+    const APP_RESET_KEY = 'depositpro_app_reset';
+    const hasResetFlag = localStorage.getItem(APP_RESET_KEY) === 'true';
+    const rawLocalDeposits = localStorage.getItem('deposits');
+    const localData = JSON.parse(rawLocalDeposits || '[]');
     
     // Attempt to load from folder
     const folderData = await FolderStorage.loadFromFile();
     if (folderData && folderData.length > 0) {
         deposits = folderData;
         console.log("Loaded from Folder Storage");
-    } else if (localData && localData.length > 5) {
+    } else if (hasResetFlag || (rawLocalDeposits !== null && localData.length > 0)) {
         deposits = localData;
         console.log("Loaded from Local Storage");
     } else {
@@ -183,8 +193,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const depModal = document.getElementById('deposit-modal');
         const editModal = document.getElementById('edit-deposit-modal');
         const rdModal = document.getElementById('rd-ledger-modal');
+        const resetModal = document.getElementById('reset-app-modal');
+        const actionPassModal = document.getElementById('action-password-modal');
         if (depModal) depModal.style.display = 'none';
         if (editModal) editModal.style.display = 'none';
+        if (resetModal) resetModal.style.display = 'none';
+        if (actionPassModal) actionPassModal.style.display = 'none';
         if (rdModal) {
             rdModal.style.display = 'none';
             currentRdAectId = null;
@@ -324,11 +338,399 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (e.key === 'Enter') verifyLogin();
     });
 
+    // --- Mobile PWA Install & Shareable Link Logic ---
+    let deferredInstallPrompt = window.__deferredInstallPrompt || null;
+
+    function isStandaloneMode() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function getMobileInstallUrl() {
+        if (window.location.protocol === 'file:') {
+            return 'install.html';
+        }
+        return new URL('install.html', window.location.href).href;
+    }
+
+    function isMobileBrowser() {
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    }
+
+    function updateInstallUi() {
+        const banner = document.getElementById('mobile-install-banner');
+        const bannerBtn = document.getElementById('banner-install-btn');
+        const bannerDesc = document.getElementById('mobile-install-desc');
+        const urlBox = document.getElementById('mobile-install-url');
+        const hintEl = document.getElementById('mobile-install-hint');
+        const settingsBtn = document.getElementById('settings-install-btn');
+
+        const installUrl = getMobileInstallUrl();
+        if (urlBox) {
+            urlBox.textContent = installUrl;
+        }
+
+        const standalone = isStandaloneMode();
+        if (settingsBtn) {
+            if (standalone) {
+                settingsBtn.textContent = 'Installed App';
+                settingsBtn.disabled = true;
+            } else {
+                settingsBtn.disabled = false;
+                settingsBtn.textContent = deferredInstallPrompt ? 'Install App Now' : 'Open Install Page';
+            }
+        }
+
+        if (hintEl) {
+            if (standalone) {
+                hintEl.textContent = 'Running in installed standalone app mode with home screen icon.';
+            } else if (window.location.protocol === 'file:') {
+                hintEl.textContent = 'Host this folder over HTTPS (e.g. GitHub Pages, Netlify, or Cloudflare Pages) to share a mobile install link.';
+            } else if (window.location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+                hintEl.textContent = 'Tip: Open over HTTPS for 1-tap mobile install, or use browser menu (⋮) → Add to Home screen.';
+            } else {
+                hintEl.textContent = 'Share this link to any mobile phone: opening it shows the Install option and adds the DepositPro icon.';
+            }
+        }
+
+        if (banner) {
+            const urlParams = new URLSearchParams(window.location.search);
+            const wantsInstall = urlParams.get('install') === '1';
+            const dismissed = sessionStorage.getItem('depositpro_install_dismissed') === '1';
+
+            if (!standalone && !dismissed && (wantsInstall || deferredInstallPrompt || isMobileBrowser())) {
+                banner.style.display = 'flex';
+                if (bannerBtn && bannerDesc) {
+                    if (deferredInstallPrompt) {
+                        bannerBtn.textContent = 'Install App';
+                        bannerDesc.textContent = 'Tap Install App to add DepositPro with its icon to your home screen.';
+                    } else if (/iPad|iPhone|iPod/i.test(navigator.userAgent || '')) {
+                        bannerBtn.textContent = 'How to Install';
+                        bannerDesc.textContent = 'Tap Share (↑) → Add to Home Screen to launch with the DepositPro icon.';
+                    } else {
+                        bannerBtn.textContent = 'Install Guide';
+                        bannerDesc.textContent = 'Open the install page or browser menu (⋮) → Install app / Add to Home screen.';
+                    }
+                }
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        window.__deferredInstallPrompt = e;
+        deferredInstallPrompt = e;
+        updateInstallUi();
+    });
+
+    window.addEventListener('appinstalled', () => {
+        window.__deferredInstallPrompt = null;
+        deferredInstallPrompt = null;
+        sessionStorage.setItem('depositpro_install_dismissed', '1');
+        updateInstallUi();
+    });
+
+    window.triggerPwaInstall = async () => {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                window.__deferredInstallPrompt = null;
+                deferredInstallPrompt = null;
+            }
+            updateInstallUi();
+            return;
+        }
+        if (window.location.protocol !== 'file:') {
+            window.location.href = getMobileInstallUrl();
+        } else {
+            alert('To install on mobile, open this app from an HTTPS link (such as GitHub Pages, Netlify, or Cloudflare Pages) and tap Install App.');
+        }
+    };
+
+    window.dismissInstallBanner = () => {
+        sessionStorage.setItem('depositpro_install_dismissed', '1');
+        const banner = document.getElementById('mobile-install-banner');
+        if (banner) banner.style.display = 'none';
+    };
+
+    window.copyMobileInstallLink = async () => {
+        const url = getMobileInstallUrl();
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(url);
+            } else {
+                const tmp = document.createElement('textarea');
+                tmp.value = url;
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                tmp.remove();
+            }
+            alert('Install link copied:\n' + url);
+        } catch (err) {
+            prompt('Copy this install link:', url);
+        }
+    };
+
+    window.shareMobileInstallLink = async () => {
+        const url = getMobileInstallUrl();
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: 'DepositPro App',
+                    text: 'Open this link on your phone to install DepositPro with its app icon:',
+                    url: url
+                });
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+            }
+        }
+        window.copyMobileInstallLink();
+    };
+
+    // --- Password-Protected Reset & Action Confirmation ---
+    let pendingPasswordCallback = null;
+
+    window.closeActionPasswordModal = () => {
+        const modal = document.getElementById('action-password-modal');
+        if (modal) modal.style.display = 'none';
+        pendingPasswordCallback = null;
+    };
+
+    window.submitActionPassword = () => {
+        const input = document.getElementById('action-password-input');
+        const errorEl = document.getElementById('action-password-error');
+        const savedPassword = localStorage.getItem(APP_PASSWORD_KEY);
+        if (!input || !errorEl) return;
+
+        if (input.value === savedPassword) {
+            const cb = pendingPasswordCallback;
+            window.closeActionPasswordModal();
+            if (typeof cb === 'function') cb();
+        } else {
+            errorEl.style.display = 'block';
+            input.value = '';
+            input.focus();
+        }
+    };
+
+    const actionPassInput = document.getElementById('action-password-input');
+    if (actionPassInput) {
+        actionPassInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') window.submitActionPassword();
+        });
+    }
+
+    function requestPasswordConfirmation(description, onSuccess) {
+        const savedPassword = localStorage.getItem(APP_PASSWORD_KEY);
+        if (!savedPassword) {
+            onSuccess();
+            return;
+        }
+        pendingPasswordCallback = onSuccess;
+        const modal = document.getElementById('action-password-modal');
+        const descEl = document.getElementById('action-password-desc');
+        const input = document.getElementById('action-password-input');
+        const errorEl = document.getElementById('action-password-error');
+        if (descEl) descEl.textContent = description;
+        if (errorEl) errorEl.style.display = 'none';
+        if (input) input.value = '';
+        if (modal) modal.style.display = 'flex';
+        if (input) setTimeout(() => input.focus(), 50);
+    }
+
+    window.openResetModal = () => {
+        const modal = document.getElementById('reset-app-modal');
+        const body = document.getElementById('reset-modal-body');
+        if (!modal || !body) return;
+
+        const savedPassword = localStorage.getItem(APP_PASSWORD_KEY);
+        if (savedPassword) {
+            body.innerHTML = `
+                <p class="text-secondary" style="font-size: 0.88rem; line-height: 1.5; text-transform: none;">
+                    Choose what you want to reset and enter your security password to confirm.
+                </p>
+                <div class="reset-option-list">
+                    <label class="reset-option-label">
+                        <input type="radio" name="reset-mode" value="clear-deposits" checked>
+                        <div>
+                            <div class="reset-option-title">Clear All Deposits (Start Empty)</div>
+                            <div class="reset-option-sub">Removes all FD, RD &amp; DD records. Keeps your security password and theme.</div>
+                        </div>
+                    </label>
+                    <label class="reset-option-label">
+                        <input type="radio" name="reset-mode" value="reload-default">
+                        <div>
+                            <div class="reset-option-title">Restore Initial Dataset</div>
+                            <div class="reset-option-sub">Replaces current deposits with the bundled dataset from storage/deposits_data.json.</div>
+                        </div>
+                    </label>
+                    <label class="reset-option-label">
+                        <input type="radio" name="reset-mode" value="factory-reset">
+                        <div>
+                            <div class="reset-option-title">Full Factory Reset</div>
+                            <div class="reset-option-sub">Clears all deposits, theme, folder link, AND removes your security password.</div>
+                        </div>
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>Enter Security Password</label>
+                    <input type="password" id="reset-password-input" class="form-control" placeholder="••••••••">
+                </div>
+                <div id="reset-password-error" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 12px; display: none; text-transform: none;"></div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeResetModal()">Cancel</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmAppReset()">Confirm Reset</button>
+                </div>
+            `;
+            const pwdInput = document.getElementById('reset-password-input');
+            if (pwdInput) {
+                pwdInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') window.confirmAppReset();
+                });
+                setTimeout(() => pwdInput.focus(), 50);
+            }
+        } else {
+            body.innerHTML = `
+                <p class="text-secondary" style="font-size: 0.88rem; line-height: 1.5; text-transform: none;">
+                    A security password is required to use the Reset option. Create a password below to protect your app and authorize this reset.
+                </p>
+                <div class="reset-option-list">
+                    <label class="reset-option-label">
+                        <input type="radio" name="reset-mode" value="clear-deposits" checked>
+                        <div>
+                            <div class="reset-option-title">Clear All Deposits (Start Empty)</div>
+                            <div class="reset-option-sub">Removes all FD, RD &amp; DD records and locks the app with your new password.</div>
+                        </div>
+                    </label>
+                    <label class="reset-option-label">
+                        <input type="radio" name="reset-mode" value="reload-default">
+                        <div>
+                            <div class="reset-option-title">Restore Initial Dataset</div>
+                            <div class="reset-option-sub">Restores storage/deposits_data.json and locks the app with your new password.</div>
+                        </div>
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>Create Security Password</label>
+                    <input type="password" id="reset-set-password" class="form-control" placeholder="Minimum 4 characters">
+                </div>
+                <div class="form-group">
+                    <label>Confirm Password</label>
+                    <input type="password" id="reset-set-password-confirm" class="form-control" placeholder="Re-enter password">
+                </div>
+                <div id="reset-password-error" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 12px; display: none; text-transform: none;"></div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeResetModal()">Cancel</button>
+                    <button type="button" class="btn btn-danger" onclick="confirmAppReset()">Set Password &amp; Reset</button>
+                </div>
+            `;
+            const newPwdInput = document.getElementById('reset-set-password');
+            if (newPwdInput) setTimeout(() => newPwdInput.focus(), 50);
+        }
+
+        modal.style.display = 'flex';
+    };
+
+    window.closeResetModal = () => {
+        const modal = document.getElementById('reset-app-modal');
+        if (modal) modal.style.display = 'none';
+    };
+
+    window.confirmAppReset = async () => {
+        const savedPassword = localStorage.getItem(APP_PASSWORD_KEY);
+        const errorEl = document.getElementById('reset-password-error');
+        const modeEl = document.querySelector('input[name="reset-mode"]:checked');
+        const mode = modeEl ? modeEl.value : 'clear-deposits';
+
+        const showResetError = (msg) => {
+            if (!errorEl) return;
+            errorEl.textContent = msg;
+            errorEl.style.display = 'block';
+        };
+
+        if (savedPassword) {
+            const pwdInput = document.getElementById('reset-password-input');
+            if (!pwdInput || pwdInput.value !== savedPassword) {
+                showResetError('Invalid password. Reset cancelled.');
+                if (pwdInput) {
+                    pwdInput.value = '';
+                    pwdInput.focus();
+                }
+                return;
+            }
+        } else {
+            const p1 = document.getElementById('reset-set-password');
+            const p2 = document.getElementById('reset-set-password-confirm');
+            const pass1 = p1 ? p1.value : '';
+            const pass2 = p2 ? p2.value : '';
+            if (pass1.length < 4) {
+                showResetError('Password must be at least 4 characters.');
+                if (p1) p1.focus();
+                return;
+            }
+            if (pass1 !== pass2) {
+                showResetError('Passwords do not match.');
+                if (p2) p2.focus();
+                return;
+            }
+            localStorage.setItem(APP_PASSWORD_KEY, pass1);
+        }
+
+        if (mode === 'reload-default') {
+            try {
+                const res = await fetch('./storage/deposits_data.json');
+                if (!res.ok) throw new Error('Failed to load initial dataset.');
+                deposits = await res.json();
+                localStorage.setItem('deposits', JSON.stringify(deposits));
+                localStorage.removeItem(APP_RESET_KEY);
+                await FolderStorage.saveToFile(deposits);
+            } catch (err) {
+                showResetError('Could not load initial dataset file.');
+                return;
+            }
+        } else if (mode === 'factory-reset') {
+            deposits = [];
+            await FolderStorage.saveToFile([]);
+            await FolderStorage.clearHandle();
+            localStorage.removeItem(APP_PASSWORD_KEY);
+            localStorage.removeItem('theme');
+            localStorage.removeItem('sidebar-collapsed');
+            localStorage.setItem('deposits', JSON.stringify([]));
+            localStorage.setItem(APP_RESET_KEY, 'true');
+            document.body.setAttribute('data-theme', 'default');
+            const themeSelect = document.getElementById('theme-select');
+            if (themeSelect) themeSelect.value = 'default';
+        } else {
+            deposits = [];
+            localStorage.setItem('deposits', JSON.stringify([]));
+            localStorage.setItem(APP_RESET_KEY, 'true');
+            await FolderStorage.saveToFile([]);
+        }
+
+        window.closeResetModal();
+        updateAutocompleteSuggestions();
+        renderSettings();
+        updateDashboard();
+        switchView('dashboard');
+        alert(
+            mode === 'reload-default'
+                ? 'Initial dataset restored successfully.'
+                : mode === 'factory-reset'
+                    ? 'Full factory reset completed.'
+                    : 'All deposit data has been reset.'
+        );
+    };
+
     async function renderSettings() {
         const area = document.getElementById('password-setup-area');
         const storageArea = document.getElementById('folder-storage-area');
         const savedPassword = localStorage.getItem(APP_PASSWORD_KEY);
         const folderHandle = await FolderStorage.getHandle();
+        updateInstallUi();
 
         if (storageArea) {
             storageArea.innerHTML = `
@@ -1902,16 +2304,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.resetRDAmount = (id) => {
         const d = deposits.find(dep => dep.id === id);
         if (!d) return;
-        if (!confirm('Reset all paid installments?')) return;
-        d.paidInstallments = 0;
-        d.transactions = [];
-        localStorage.setItem('deposits', JSON.stringify(deposits));
-        FolderStorage.saveToFile(deposits); // Sync to folder
-        updateDashboard();
-        showDepositModal(id);
-        if (document.getElementById('manage-rd') && document.getElementById('manage-rd').style.display !== 'none') {
-            renderManageRD();
-        }
+        requestPasswordConfirmation('Enter your security password to reset all paid installments for this RD.', () => {
+            if (!localStorage.getItem(APP_PASSWORD_KEY) && !confirm('Reset all paid installments?')) return;
+            d.paidInstallments = 0;
+            d.transactions = [];
+            localStorage.setItem('deposits', JSON.stringify(deposits));
+            FolderStorage.saveToFile(deposits); // Sync to folder
+            updateDashboard();
+            showDepositModal(id);
+            if (document.getElementById('manage-rd') && document.getElementById('manage-rd').style.display !== 'none') {
+                renderManageRD();
+            }
+        });
     };
 
 
@@ -3973,6 +4377,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const depModal = document.getElementById('deposit-modal');
         const editModal = document.getElementById('edit-deposit-modal');
         const rdModal = document.getElementById('rd-ledger-modal');
+        const resetModal = document.getElementById('reset-app-modal');
+        const actionPassModal = document.getElementById('action-password-modal');
         let modalClosed = false;
 
         if (depModal && depModal.style.display !== 'none') {
@@ -3981,6 +4387,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         if (editModal && editModal.style.display !== 'none') {
             editModal.style.display = 'none';
+            modalClosed = true;
+        }
+        if (resetModal && resetModal.style.display !== 'none') {
+            resetModal.style.display = 'none';
+            modalClosed = true;
+        }
+        if (actionPassModal && actionPassModal.style.display !== 'none') {
+            actionPassModal.style.display = 'none';
+            pendingPasswordCallback = null;
             modalClosed = true;
         }
         if (rdModal && rdModal.style.display !== 'none') {
@@ -4036,6 +4451,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(() => {
         switchView(startView, false);
         checkAppSecurity();
+        updateInstallUi();
     }, 0);
 });
 

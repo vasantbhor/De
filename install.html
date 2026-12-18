@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Install DepositPro App</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#F37023">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DepositPro">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <style>
+        :root {
+            --primary: #F37023;
+            --primary-light: #FF8A3D;
+            --bg-dark: #051627;
+            --bg-card: rgba(10, 31, 56, 0.92);
+            --border: rgba(243, 112, 35, 0.3);
+            --text-primary: #ffffff;
+            --text-secondary: #cbd5e1;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at top right, rgba(243, 112, 35, 0.18), transparent 45%),
+                        radial-gradient(circle at bottom left, rgba(0, 85, 165, 0.28), transparent 50%),
+                        var(--bg-dark);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .install-card {
+            width: 100%;
+            max-width: 430px;
+            background: var(--bg-card);
+            border: 1.5px solid var(--border);
+            border-radius: 22px;
+            padding: 32px 24px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(14px);
+        }
+
+        .app-icon-wrap {
+            width: 104px;
+            height: 104px;
+            margin: 0 auto 18px;
+            border-radius: 24px;
+            padding: 4px;
+            background: linear-gradient(135deg, var(--primary), #0055A5);
+            box-shadow: 0 12px 30px rgba(243, 112, 35, 0.35);
+        }
+
+        .app-icon-wrap img {
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            display: block;
+            object-fit: cover;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            line-height: 1.5;
+            margin-bottom: 22px;
+        }
+
+        .feature-pills {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+
+        .pill {
+            font-size: 0.78rem;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-secondary);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px 20px;
+            border-radius: 12px;
+            border: none;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #D95300);
+            color: #ffffff;
+            box-shadow: 0 8px 24px rgba(243, 112, 35, 0.4);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 10px 28px rgba(243, 112, 35, 0.55);
+        }
+
+        .btn-secondary {
+            margin-top: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .status-box {
+            margin-top: 18px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            text-align: left;
+            font-size: 0.86rem;
+            line-height: 1.55;
+            color: var(--text-secondary);
+        }
+
+        .status-box strong {
+            color: #ffffff;
+        }
+
+        .status-box.success {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.4);
+            color: #d1fae5;
+        }
+
+        .status-box.warning {
+            background: rgba(245, 158, 11, 0.14);
+            border-color: rgba(245, 158, 11, 0.4);
+            color: #fef3c7;
+        }
+
+        .steps-list {
+            margin-top: 8px;
+            padding-left: 18px;
+        }
+
+        .steps-list li {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="install-card">
+        <div class="app-icon-wrap">
+            <img src="icons/icon-192.png" alt="DepositPro App Icon">
+        </div>
+        <h1>DepositPro</h1>
+        <p class="subtitle">Install DepositPro on your mobile home screen to launch it anytime with its app icon.</p>
+
+        <div class="feature-pills">
+            <span class="pill">📱 Home Screen Icon</span>
+            <span class="pill">⚡ Full-Screen App</span>
+            <span class="pill">🔒 Password Lock</span>
+        </div>
+
+        <button id="btn-install-app" class="btn btn-primary" style="display: none;">
+            <span>📲 Install DepositPro App</span>
+        </button>
+
+        <a id="btn-open-app" href="./index.html" class="btn btn-secondary">
+            <span>Open App</span>
+        </a>
+
+        <div id="install-status-box" class="status-box" style="display: none;"></div>
+    </div>
+
+    <script>
+        (function () {
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone) {
+                window.location.replace('./index.html');
+                return;
+            }
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW failed:', err));
+            }
+
+            const installBtn = document.getElementById('btn-install-app');
+            const openBtn = document.getElementById('btn-open-app');
+            const statusBox = document.getElementById('install-status-box');
+
+            let deferredPrompt = null;
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+            const isLocalSecure = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            const isSecure = location.protocol === 'https:' || isLocalSecure;
+
+            function showInstructions() {
+                statusBox.style.display = 'block';
+                if (!isSecure) {
+                    statusBox.className = 'status-box warning';
+                    statusBox.innerHTML = `
+                        <strong>HTTPS Needed for 1-Tap Install</strong>
+                        <p style="margin-top: 6px;">You opened this page over plain <code>${location.protocol}//</code>. On Android/iOS, automatic "Install App" requires an <strong>HTTPS</strong> link (for example GitHub Pages, Netlify, or Cloudflare Pages).</p>
+                        <ol class="steps-list">
+                            <li>Open the HTTPS link on your phone's browser.</li>
+                            <li>Or tap the browser menu (<strong>⋮</strong>) → <strong>Add to Home screen</strong>.</li>
+                        </ol>
+                    `;
+                    return;
+                }
+
+                if (isIOS) {
+                    statusBox.className = 'status-box';
+                    statusBox.innerHTML = `
+                        <strong>Install on iPhone / iPad (Safari)</strong>
+                        <ol class="steps-list">
+                            <li>Tap the <strong>Share</strong> button (<strong>↑</strong>) in Safari.</li>
+                            <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+                            <li>Tap <strong>Add</strong> — DepositPro will appear with its icon!</li>
+                        </ol>
+                    `;
+                    return;
+                }
+
+                statusBox.className = 'status-box';
+                statusBox.innerHTML = `
+                    <strong>Install on Android / Mobile</strong>
+                    <ol class="steps-list">
+                        <li>Wait a moment for the <strong>Install DepositPro App</strong> button, or tap your browser menu (<strong>⋮</strong>).</li>
+                        <li>Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+                        <li>Open <strong>DepositPro</strong> directly from your home screen icon!</li>
+                    </ol>
+                `;
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.style.display = 'inline-flex';
+                openBtn.textContent = 'Continue in Browser';
+                statusBox.style.display = 'block';
+                statusBox.className = 'status-box';
+                statusBox.innerHTML = '<strong>Ready to Install!</strong> Tap <strong>Install DepositPro App</strong> above to add the app icon to your mobile home screen.';
+            });
+
+            installBtn.addEventListener('click', async () => {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                const choice = await deferredPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    installBtn.style.display = 'none';
+                    openBtn.className = 'btn btn-primary';
+                    openBtn.textContent = '🚀 Open DepositPro App';
+                    statusBox.style.display = 'block';
+                    statusBox.className = 'status-box success';
+                    statusBox.innerHTML = '<strong>Installed!</strong> DepositPro is now on your device with its app icon. Tap <strong>Open DepositPro App</strong> or launch it from your home screen.';
+                }
+                deferredPrompt = null;
+            });
+
+            window.addEventListener('appinstalled', () => {
+                installBtn.style.display = 'none';
+                openBtn.className = 'btn btn-primary';
+                openBtn.textContent = '🚀 Open DepositPro App';
+                statusBox.style.display = 'block';
+                statusBox.className = 'status-box success';
+                statusBox.innerHTML = '<strong>App Installed!</strong> You can now open DepositPro directly from your home screen icon.';
+            });
+
+            // Show fallback instructions if beforeinstallprompt hasn't fired after a short delay
+            setTimeout(() => {
+                if (!deferredPrompt) {
+                    showInstructions();
+                }
+            }, 900);
+        })();
+    </script>
+</body>
+
+</html>

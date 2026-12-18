@@ -1,9 +1,13 @@
-const CACHE_NAME = 'depositpro-v15';
+const CACHE_NAME = 'depositpro-v16';
 const ASSETS = [
     './',
     './index.html',
+    './install.html',
     './manifest.json',
     './icons/icon.png',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './icons/apple-touch-icon.png',
     './css/styles.css',
     './js/app.js',
     './js/calculations.js',
@@ -30,7 +34,10 @@ const ASSETS = [
     './lib/svg/cloud-download-outline.svg',
     './lib/svg/cloud-upload-outline.svg',
     './lib/svg/lock-closed-outline.svg',
-    './lib/svg/close-outline.svg'
+    './lib/svg/close-outline.svg',
+    './lib/svg/search-outline.svg',
+    './lib/svg/create-outline.svg',
+    './storage/deposits_data.json'
 ];
 
 self.addEventListener('install', (e) => {
@@ -57,8 +64,15 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-    // Network-first for HTML, CSS & JS so mobile browsers and GitHub Pages always load latest version
-    if (e.request.mode === 'navigate' || e.request.url.includes('.html') || e.request.url.includes('.css') || e.request.url.includes('.js')) {
+    if (e.request.method !== 'GET') return;
+
+    // Network-first for HTML, CSS & JS so browsers always load latest version when online
+    if (
+        e.request.mode === 'navigate' ||
+        e.request.url.includes('.html') ||
+        e.request.url.includes('.css') ||
+        e.request.url.includes('.js')
+    ) {
         e.respondWith(
             fetch(e.request).then((response) => {
                 if (response && response.status === 200) {
@@ -66,11 +80,11 @@ self.addEventListener('fetch', (e) => {
                     caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
                 }
                 return response;
-            }).catch(() => caches.match(e.request))
+            }).catch(() => caches.match(e.request, { ignoreSearch: true }))
         );
     } else {
         e.respondWith(
-            caches.match(e.request).then((response) => {
+            caches.match(e.request, { ignoreSearch: true }).then((response) => {
                 return response || fetch(e.request);
             })
         );
