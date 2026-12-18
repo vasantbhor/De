@@ -100,32 +100,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let deposits = [];
     const APP_RESET_KEY = 'depositpro_app_reset';
-    const hasResetFlag = localStorage.getItem(APP_RESET_KEY) === 'true';
     const rawLocalDeposits = localStorage.getItem('deposits');
     const localData = JSON.parse(rawLocalDeposits || '[]');
     
-    // Attempt to load from folder
+    // Attempt to load from folder or device localStorage only (never expose bundled data to new devices)
     const folderData = await FolderStorage.loadFromFile();
     if (folderData && folderData.length > 0) {
         deposits = folderData;
         console.log("Loaded from Folder Storage");
-    } else if (hasResetFlag || (rawLocalDeposits !== null && localData.length > 0)) {
+    } else if (Array.isArray(localData) && localData.length > 0) {
         deposits = localData;
         console.log("Loaded from Local Storage");
     } else {
-        try {
-            const res = await fetch('./storage/deposits_data.json');
-            if (res.ok) {
-                deposits = await res.json();
-                localStorage.setItem('deposits', JSON.stringify(deposits));
-                console.log("Loaded default deposits dataset");
-            } else if (localData.length > 0) {
-                deposits = localData;
-            }
-        } catch (e) {
-            console.error("Fallback load failed:", e);
-            if (localData.length > 0) deposits = localData;
-        }
+        deposits = [];
+        console.log("Starting with empty portfolio");
     }
 
     // Migrate RD Data to include transactions ledger
@@ -562,13 +550,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                         </div>
                     </label>
                     <label class="reset-option-label">
-                        <input type="radio" name="reset-mode" value="reload-default">
-                        <div>
-                            <div class="reset-option-title">Restore Initial Dataset</div>
-                            <div class="reset-option-sub">Replaces current deposits with the bundled dataset from storage/deposits_data.json.</div>
-                        </div>
-                    </label>
-                    <label class="reset-option-label">
                         <input type="radio" name="reset-mode" value="factory-reset">
                         <div>
                             <div class="reset-option-title">Full Factory Reset</div>
@@ -604,13 +585,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                         <div>
                             <div class="reset-option-title">Clear All Deposits (Start Empty)</div>
                             <div class="reset-option-sub">Removes all FD, RD &amp; DD records and locks the app with your new password.</div>
-                        </div>
-                    </label>
-                    <label class="reset-option-label">
-                        <input type="radio" name="reset-mode" value="reload-default">
-                        <div>
-                            <div class="reset-option-title">Restore Initial Dataset</div>
-                            <div class="reset-option-sub">Restores storage/deposits_data.json and locks the app with your new password.</div>
                         </div>
                     </label>
                 </div>
@@ -680,19 +654,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             localStorage.setItem(APP_PASSWORD_KEY, pass1);
         }
 
-        if (mode === 'reload-default') {
-            try {
-                const res = await fetch('./storage/deposits_data.json');
-                if (!res.ok) throw new Error('Failed to load initial dataset.');
-                deposits = await res.json();
-                localStorage.setItem('deposits', JSON.stringify(deposits));
-                localStorage.removeItem(APP_RESET_KEY);
-                await FolderStorage.saveToFile(deposits);
-            } catch (err) {
-                showResetError('Could not load initial dataset file.');
-                return;
-            }
-        } else if (mode === 'factory-reset') {
+        if (mode === 'factory-reset') {
             deposits = [];
             await FolderStorage.saveToFile([]);
             await FolderStorage.clearHandle();
@@ -717,11 +679,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateDashboard();
         switchView('dashboard');
         alert(
-            mode === 'reload-default'
-                ? 'Initial dataset restored successfully.'
-                : mode === 'factory-reset'
-                    ? 'Full factory reset completed.'
-                    : 'All deposit data has been reset.'
+            mode === 'factory-reset'
+                ? 'Full factory reset completed.'
+                : 'All deposit data has been reset.'
         );
     };
 

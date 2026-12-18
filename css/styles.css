@@ -2147,16 +2147,9 @@ table button[onclick*="deleteDeposit"]:hover {
         gap: 16px;
     }
 
+    /* Hide Past Date quick banner on mobile dashboard for a cleaner look */
     .fin-historical-banner {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-        padding: 14px;
-    }
-
-    .fin-historical-banner .btn {
-        width: 100%;
-        text-align: center;
+        display: none !important;
     }
 
     /* Storage card wrapping */

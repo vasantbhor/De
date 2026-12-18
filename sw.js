@@ -1,4 +1,4 @@
-const CACHE_NAME = 'depositpro-v17';
+const CACHE_NAME = 'depositpro-v19';
 const ASSETS = [
     './',
     './index.html',
@@ -36,8 +36,7 @@ const ASSETS = [
     './lib/svg/lock-closed-outline.svg',
     './lib/svg/close-outline.svg',
     './lib/svg/search-outline.svg',
-    './lib/svg/create-outline.svg',
-    './storage/deposits_data.json'
+    './lib/svg/create-outline.svg'
 ];
 
 self.addEventListener('install', (e) => {
